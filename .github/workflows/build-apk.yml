@@ -1,0 +1,125 @@
+name: Build Drevix APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      APP_DIR: artifacts/code-editor
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for v in GOOGLE_SERVICES_JSON KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::GitHub Secret $v missing hai (Settings > Secrets > Actions)"; exit 1; fi
+          done
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build web app
+        run: pnpm --filter @workspace/code-editor run build
+
+      - name: Add Android project
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          [ -d android ] || pnpm exec cap add android
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 23/' android/variables.gradle
+
+      - name: Add google-services.json
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("android/app/google-services.json"))
+          c = d["client"][0]
+          assert c["client_info"]["android_client_info"]["package_name"] == "com.drevix.ai", "package name galat hai"
+          assert c.get("oauth_client"), "oauth_client khali hai - Google login ON karke SHA-1 add karo aur JSON dobara download karo"
+          print("google-services.json OK, project:", d["project_info"]["project_id"])
+          PY
+
+      - name: Sync Capacitor
+        working-directory: ${{ env.APP_DIR }}
+        run: pnpm exec cap sync android
+
+      - name: Prepare signing key
+        working-directory: ${{ env.APP_DIR }}/android/app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > drevix.keystore
+          SHA=$(keytool -list -v -keystore drevix.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep 'SHA1:' | sed 's/.*SHA1: //' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Keystore SHA-1: $SHA"
+          if grep -qi "$SHA" google-services.json; then echo "SHA-1 matches google-services.json"; else echo "::warning::Keystore SHA-1 google-services.json se match nahi karta - Google login fail hoga"; fi
+          cat >> build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  drevixRelease {
+                      storeFile file('drevix.keystore')
+                      storePassword System.getenv('KEYSTORE_PASSWORD')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('KEY_PASSWORD')
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.drevixRelease
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Build signed APK
+        working-directory: ${{ env.APP_DIR }}/android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Collect APK
+        run: |
+          cp "$APP_DIR/android/app/build/outputs/apk/release/app-release.apk" drevix-ai.apk
+          ls -lh drevix-ai.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drevix-ai-apk
+          path: drevix-ai.apk
+          retention-days: 30

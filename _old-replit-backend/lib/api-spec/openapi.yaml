@@ -1,0 +1,87 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: usage
+    description: AI API usage operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /usage:
+    get:
+      operationId: getUsage
+      tags: [usage]
+      summary: Get the authenticated user's AI API usage
+      responses:
+        "200":
+          description: Current and all-time API usage totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageResponse"
+        "401":
+          description: Authentication required
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    UsageTotals:
+      type: object
+      properties:
+        requests:
+          type: integer
+        promptTokens:
+          type: integer
+        outputTokens:
+          type: integer
+        totalTokens:
+          type: integer
+      required:
+        - requests
+        - promptTokens
+        - outputTokens
+        - totalTokens
+    UsageResponse:
+      type: object
+      properties:
+        today:
+          $ref: "#/components/schemas/UsageTotals"
+        allTime:
+          $ref: "#/components/schemas/UsageTotals"
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - today
+        - allTime
+        - lastUsedAt
+        - updatedAt
+
