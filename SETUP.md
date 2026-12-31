@@ -13,11 +13,9 @@
 |---|---|
 | `GOOGLE_SERVICES_JSON` | `google-services.json` ka poora content (project `drevix-ai-b1513`) |
 | `KEYSTORE_BASE64` | `drevix.keystore.base64.txt` ka poora content |
-| `KEYSTORE_PASSWORD` | Keystore ka password, sirf GitHub Actions Secret mein |
-| `KEY_ALIAS` | Signing key ka alias, sirf GitHub Actions Secret mein |
-| `KEY_PASSWORD` | Key ka password, sirf GitHub Actions Secret mein |
-
-`google-services.json`, keystore, aur uska Base64 text project/repository mein commit na karein. Signing secrets ko source files ya logs mein na likhein. Play Store release se pehle test signing credentials ko rotate karein.
+| `KEYSTORE_PASSWORD` | `drevix123` |
+| `KEY_ALIAS` | `drevix` |
+| `KEY_PASSWORD` | `drevix123` |
 
 3. Actions tab → **Build Drevix APK** → Run workflow (ya push karo)
 4. Build khatam hone par page ke neeche **Artifacts → drevix-ai-apk** se `drevix-ai.apk` download karo

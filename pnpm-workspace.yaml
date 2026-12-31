@@ -1,10 +1,6 @@
 packages:
   - artifacts/code-editor
 
-allowBuilds:
-  esbuild: set this to true or false
-  protobufjs: set this to true or false
-
 autoInstallPeers: false
 
 catalog:

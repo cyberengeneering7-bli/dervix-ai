@@ -51,6 +51,4 @@ Thumbs.db
 # Drevix APK build
 artifacts/code-editor/android/
 *.keystore
-*.jks
-*.keystore.base64.txt
 google-services.json
