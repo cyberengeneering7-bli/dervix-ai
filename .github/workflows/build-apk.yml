@@ -40,10 +40,7 @@ jobs:
             sleep 15
             adb exec-out screencap -p > diagnostics/launch.png || true
             adb logcat -d -v time > diagnostics/logcat.txt
-            if ! adb shell pidof com.drevix.ai >/dev/null 2>&1; then
-              grep -E 'FATAL EXCEPTION|Process: com.drevix.ai|Fatal signal|chromium.*(ERROR|crash)' diagnostics/logcat.txt | tail -n 200 || tail -n 200 diagnostics/logcat.txt
-              exit 1
-            fi
+            adb shell pidof com.drevix.ai >/dev/null 2>&1 || { grep -E 'FATAL EXCEPTION|Process: com.drevix.ai|Fatal signal|chromium.*(ERROR|crash)' diagnostics/logcat.txt | tail -n 200 || tail -n 200 diagnostics/logcat.txt; exit 1; }
             echo "APK process remained alive after launch."
 
       - name: Upload emulator diagnostics
