@@ -53,6 +53,20 @@ jobs:
         run: |
           [ -d android ] || pnpm exec cap add android
           sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 23/' android/variables.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/variables.gradle")
+          text = p.read_text()
+          if re.search(r"(?m)^\s*rgcfaIncludeGoogle\s*=", text):
+              text = re.sub(r"(?m)^\s*rgcfaIncludeGoogle\s*=.*$", "    rgcfaIncludeGoogle = true", text)
+          else:
+              text = text.replace("ext {", "ext {\n    rgcfaIncludeGoogle = true", 1)
+          if "rgcfaIncludeGoogle = true" not in text:
+              raise SystemExit("Could not enable Google Sign-In dependencies")
+          p.write_text(text)
+          print("Enabled Firebase Authentication Google Sign-In Android dependencies")
+          PY
 
       - name: Add google-services.json
         working-directory: ${{ env.APP_DIR }}
