@@ -1,22 +1,42 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation } from "wouter";
-import {
-  PanelLeft, Maximize2, Search, Plus, Mic, ArrowUp, Download,
-  Home, LayoutGrid, Globe, Layers, Shield, Gift, Settings,
-  Lightbulb, BookOpen, ChevronDown, Link2, MoreVertical,
-  Lock, Code2, ArrowRight, Loader2, LogOut,
-} from "lucide-react";
+import { ArrowUp, ChevronRight, Clock, Code2, FolderOpen, Home, LayoutGrid, LogOut, Menu, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { listProjects, type ProjectSummary } from "@/lib/projects";
+import { DrevixMark } from "@/components/drevix-mark";
+import { AmbientLight } from "@/components/ambient-light";
 
 function timeAgo(dateStr: string): string {
-  const date = new Date(dateStr);
-  const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+  const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
   if (diff < 60) return "just now";
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   return `${Math.floor(diff / 86400)}d ago`;
+}
+
+const delay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
+
+function Avatar({ url, initial, size }: { url: string | null; initial: string; size: string }) {
+  const [failed, setFailed] = useState(false);
+  return url && !failed ? (
+    <img
+      src={url}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={cn(size, "flex-none rounded-full object-cover")}
+    />
+  ) : (
+    <div
+      className={cn(
+        size,
+        "t-heading accent-gradient flex flex-none items-center justify-center rounded-full text-[#031a16]",
+      )}
+    >
+      {initial}
+    </div>
+  );
 }
 
 export function HomePage() {
@@ -24,15 +44,15 @@ export function HomePage() {
   const [prompt, setPrompt] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  const [loadingProjects, setLoadingProjects] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  const touchStartX = useRef<number | null>(null);
+  const { user, isAuthenticated, logout } = useAuth();
 
   useEffect(() => {
     if (!isAuthenticated) return;
     setLoadingProjects(true);
     listProjects(5)
-      .then((list) => setProjects(list))
+      .then(setProjects)
       .catch(() => {})
       .finally(() => setLoadingProjects(false));
   }, [isAuthenticated]);
@@ -50,257 +70,211 @@ export function HomePage() {
     }
   };
 
-  const greeting = user?.firstName
-    ? `Hi ${user.firstName}, what do you want to make?`
-    : "Hi, what do you want to make?";
+  const go = (path: string) => {
+    setSidebarOpen(false);
+    setLocation(path);
+  };
 
-  const userInitial = user?.firstName?.[0]?.toUpperCase() ?? user?.email?.[0]?.toUpperCase() ?? "U";
-  const workspaceName = user?.firstName ? `${user.firstName}'s Works...` : "My Workspace";
+  const firstName = user?.firstName ?? null;
+  const initial = firstName?.[0]?.toUpperCase() ?? user?.email?.[0]?.toUpperCase() ?? "U";
+  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Drevix user";
+
+  const nav = [
+    { label: "Home", icon: Home, active: true, action: () => setSidebarOpen(false) },
+    { label: "Projects", icon: LayoutGrid, active: false, action: () => go("/projects") },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#0d1117] text-white overflow-x-hidden relative">
+    <div className="relative min-h-[100dvh] overflow-x-hidden text-white">
+      <AmbientLight />
 
-      {/* ── SIDEBAR BACKDROP ── */}
+      {/* ── Sidebar backdrop ── */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/60 transition-opacity duration-300",
-          sidebarOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          "fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300",
+          sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={() => setSidebarOpen(false)}
       />
 
-      {/* ── SLIDE-OUT SIDEBAR ── */}
+      {/* ── Sidebar ── */}
       <aside
+        aria-hidden={!sidebarOpen}
+        onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current !== null && e.changedTouches[0].clientX - touchStartX.current < -64) {
+            setSidebarOpen(false);
+          }
+          touchStartX.current = null;
+        }}
         className={cn(
-          "fixed top-0 left-0 bottom-0 z-50 w-[280px] bg-[#1c1f26] flex flex-col",
-          "transition-transform duration-300 ease-in-out shadow-2xl",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          "glass-2 fixed bottom-0 left-0 top-0 z-50 flex w-[304px] max-w-[88vw] flex-col rounded-r-3xl",
+          "transition-transform duration-[360ms] [transition-timing-function:var(--ease-sheet)]",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        {/* Sidebar top bar */}
-        <div className="flex items-center justify-between px-2 pt-3 pb-2">
-          <button className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer min-w-0">
-            <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground flex-none">
-              {userInitial}
-            </div>
-            <span className="text-sm font-medium text-white/90 truncate">{workspaceName}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-white/40 flex-none" />
-          </button>
-          <button className="p-2 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-colors">
-            <Search className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Create / Import buttons */}
-        <div className="px-2 pb-2 flex flex-col gap-1.5">
+        {/* Profile */}
+        <div className={cn("flex items-center gap-4 p-4 pt-6", sidebarOpen && "anim-fade-up")} style={delay(40)}>
+          <Avatar url={user?.profileImageUrl ?? null} initial={initial} size="h-12 w-12" />
+          <div className="min-w-0 flex-1">
+            <p className="t-heading truncate">{displayName}</p>
+            <p className="t-caption truncate text-white/50">{user?.email ?? ""}</p>
+          </div>
           <button
-            onClick={() => { setSidebarOpen(false); setLocation("/editor"); }}
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-white/10 text-sm font-medium text-white hover:bg-white/5 transition-colors w-full text-left"
+            onClick={() => setSidebarOpen(false)}
+            className="press flex h-10 w-10 flex-none items-center justify-center rounded-xl text-white/60 hover:bg-white/10 hover:text-white"
+            aria-label="Close menu"
           >
-            <Plus className="w-4 h-4" />
-            Create something new
-          </button>
-          <button className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-white/10 text-sm text-white/60 hover:bg-white/5 transition-colors w-full text-left">
-            <Download className="w-4 h-4" />
-            Import code or design
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Nav items */}
-        <nav className="flex-1 px-2 py-1 overflow-y-auto">
-          {[
-            { label: "Home", icon: Home, active: true, action: () => setSidebarOpen(false) },
-            { label: "Projects", icon: LayoutGrid, action: () => { setSidebarOpen(false); setLocation("/projects"); } },
-            { label: "Published Projects", icon: Globe, action: () => {} },
-            { label: "Integrations", icon: Layers, action: () => {} },
-            { label: "Security", icon: Shield, action: () => {} },
-            { label: "Promotions", icon: Gift, action: () => {} },
-            { label: "Settings", icon: Settings, action: () => {} },
-          ].map(({ label, icon: Icon, active, action }) => (
-            <button
-              key={label}
-              onClick={action}
-              className={cn(
-                "flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm transition-colors text-left",
-                active
-                  ? "bg-white/10 text-white font-medium"
-                  : "text-white/60 hover:bg-white/5 hover:text-white"
-              )}
-            >
-              <Icon className="w-4 h-4 flex-none" />
-              {label}
-            </button>
-          ))}
-        </nav>
+        {/* Primary action */}
+        <div className={cn("px-4 pb-4", sidebarOpen && "anim-fade-up")} style={delay(100)}>
+          <button
+            onClick={() => go("/editor")}
+            className="btn-primary press t-body flex h-12 w-full items-center justify-center gap-2 rounded-2xl font-semibold"
+          >
+            <Plus className="h-5 w-5" />
+            New project
+          </button>
+        </div>
 
-        {/* Bottom section */}
-        <div className="px-2 pb-4 space-y-1">
-          <div className="border-t border-white/5 pt-2">
-            {[
-              { label: "Learn", icon: Lightbulb },
-              { label: "Documentation", icon: BookOpen },
-            ].map(({ label, icon: Icon }) => (
+        {/* Navigation */}
+        <nav className="flex-1 px-4">
+          <p className={cn("t-caption px-4 pb-2 uppercase text-white/35", sidebarOpen && "anim-fade-up")} style={{ ...delay(140), letterSpacing: "0.12em" }}>
+            Workspace
+          </p>
+          <div className="space-y-1">
+            {nav.map(({ label, icon: Icon, active, action }, i) => (
               <button
                 key={label}
-                className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm text-white/40 hover:text-white hover:bg-white/5 transition-colors text-left"
+                onClick={action}
+                style={delay(180 + i * 48)}
+                className={cn(
+                  "press t-body relative flex h-12 w-full items-center gap-4 rounded-2xl px-4 text-left",
+                  sidebarOpen && "anim-fade-up",
+                  active ? "glass-1 font-medium text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
+                )}
               >
-                <Icon className="w-4 h-4 flex-none" />
+                {active && <span className="absolute left-0 top-3 h-6 w-1 rounded-r-full accent-gradient" />}
+                <Icon className="h-5 w-5 flex-none" />
                 {label}
               </button>
             ))}
           </div>
+        </nav>
 
-          {/* Auth row */}
-          {!isLoading && isAuthenticated && (
-            <button
-              onClick={() => { setSidebarOpen(false); logout(); }}
-              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm text-white/40 hover:text-white hover:bg-white/5 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              Log out
-            </button>
-          )}
-
-          <p className="text-center text-[10px] text-white/20 pt-1">
-            Drevix AI • v0.1
-          </p>
+        {/* Footer */}
+        <div className="p-4 pb-6">
+          <button
+            onClick={() => { setSidebarOpen(false); void logout(); }}
+            className="press t-body flex h-12 w-full items-center gap-4 rounded-2xl px-4 text-white/60 hover:bg-red-500/10 hover:text-red-300"
+          >
+            <LogOut className="h-5 w-5 flex-none" />
+            Log out
+          </button>
+          <p className="t-caption pt-4 text-center text-white/25">Drevix AI · v0.1</p>
         </div>
       </aside>
 
-      {/* ── TOP HEADER ── */}
-      <header className="flex items-center justify-between px-3 py-2.5 sticky top-0 z-30 bg-[#0d1117]/90 backdrop-blur-sm">
-        <div className="flex items-center gap-1">
+      {/* ── Page ── */}
+      <div className="relative z-10">
+        <header className="flex items-center gap-4 px-4 pb-2 pt-[max(16px,env(safe-area-inset-top))]">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-colors"
+            className="glass-1 press flex h-10 w-10 items-center justify-center rounded-xl text-white/80 hover:text-white"
+            aria-label="Open menu"
           >
-            <PanelLeft className="w-5 h-5" />
+            <Menu className="h-5 w-5" />
           </button>
-          <button className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-colors">
-            <Maximize2 className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="flex items-center gap-1">
-          <button className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-colors">
-            <Search className="w-5 h-5" />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-2">
+            <DrevixMark className="h-6 w-6" />
+            <span className="t-heading">Drevix AI</span>
+          </div>
+        </header>
 
-      {/* ── MAIN CONTENT ── */}
-      <main className="px-4 pt-6 pb-10">
+        <main className="px-4 pb-10 pt-8">
+          {/* Greeting */}
+          <h1 className="t-title anim-fade-up mb-6" style={delay(0)}>
+            {firstName ? `Hi ${firstName},` : "Hi,"}
+            <span className="block text-white/55">what do you want to make?</span>
+          </h1>
 
-        {/* Greeting */}
-        <h1 className="text-[22px] font-bold text-white mb-5 leading-snug">
-          {isAuthenticated ? greeting : "Hi, what do you want to make?"}
-        </h1>
-
-        {/* Prompt input box */}
-        <div
-          className={cn(
-            "rounded-2xl border bg-white/[0.04] mb-4 transition-colors duration-200",
-            prompt ? "border-primary/50" : "border-white/10 focus-within:border-white/20"
-          )}
-        >
-          <textarea
-            ref={textareaRef}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Create a mobile app that..."
-            rows={3}
-            className="w-full bg-transparent px-4 pt-4 pb-2 text-sm text-white placeholder:text-white/25 resize-none outline-none font-sans leading-relaxed"
-          />
-          <div className="flex items-center justify-between px-3 pb-3 pt-1">
-            <button className="p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/5 transition-colors">
-              <Plus className="w-4 h-4" />
-            </button>
-            <div className="flex items-center gap-1">
-              <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-white/40 hover:text-white border border-white/8 hover:bg-white/5 transition-colors">
-                <div className="w-3 h-3 rounded-sm border border-white/25 flex-none" />
-                Plan
-              </button>
-              <button className="p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/5 transition-colors">
-                <Mic className="w-4 h-4" />
-              </button>
+          {/* Prompt */}
+          <div className="glass-2 prompt-card anim-fade-up mb-10 rounded-3xl" style={delay(80)}>
+            <textarea
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Create a mobile app that…"
+              rows={3}
+              className="t-body w-full resize-none bg-transparent p-4 pb-2 text-white outline-none placeholder:text-white/30"
+            />
+            <div className="flex justify-end p-4 pt-0">
               <button
                 onClick={handleSubmit}
                 disabled={!prompt.trim()}
-                className={cn(
-                  "p-1.5 rounded-lg transition-colors",
-                  prompt.trim()
-                    ? "bg-primary text-primary-foreground hover:opacity-90"
-                    : "text-white/15 cursor-not-allowed"
-                )}
+                className="btn-primary press flex h-10 w-10 items-center justify-center rounded-xl"
+                aria-label="Send"
               >
-                <ArrowUp className="w-4 h-4" />
+                <ArrowUp className="h-5 w-5" />
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Recent projects */}
-        {isAuthenticated && (
-          <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-[15px] font-semibold text-white">Your recent Projects</h2>
+          {/* Recent projects */}
+          <section className="anim-fade-up" style={delay(160)}>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="t-heading">Recent projects</h2>
               <button
                 onClick={() => setLocation("/projects")}
-                className="flex items-center gap-1 text-sm text-white/40 hover:text-white transition-colors"
+                className="t-caption press flex h-8 items-center gap-1 rounded-lg px-2 text-[hsl(168,85%,55%)] hover:bg-white/5"
               >
-                View All
-                <ArrowRight className="w-4 h-4" />
+                View all
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
             {loadingProjects ? (
-              <div className="flex justify-center py-10">
-                <Loader2 className="w-5 h-5 animate-spin text-white/20" />
+              <div className="space-y-2">
+                {[0, 1].map((i) => (
+                  <div key={i} className="skeleton h-20 rounded-2xl" />
+                ))}
               </div>
             ) : projects.length === 0 ? (
-              <div className="py-10 text-center text-sm text-white/25">
-                No projects yet — create your first one above!
+              <div className="glass-1 flex flex-col items-center gap-2 rounded-2xl p-8 text-center">
+                <FolderOpen className="h-8 w-8 text-white/30" />
+                <p className="t-body text-white/60">No projects yet</p>
+                <p className="t-caption text-white/35">Describe your idea above to start your first one.</p>
               </div>
             ) : (
               <div className="space-y-2">
-                {projects.map((project) => (
+                {projects.map((project, i) => (
                   <button
                     key={project.id}
                     onClick={() => setLocation(`/editor?projectId=${project.id}`)}
-                    className="group flex items-center gap-3 w-full px-3 py-3 rounded-xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] hover:border-white/10 transition-all text-left"
+                    style={delay(200 + i * 64)}
+                    className="glass-1 press anim-fade-up flex w-full items-center gap-4 rounded-2xl p-4 text-left hover:bg-white/[0.07]"
                   >
-                    {/* Thumbnail */}
-                    <div className="w-12 h-12 rounded-lg bg-[#0d1117] border border-white/8 flex items-center justify-center flex-none overflow-hidden">
-                      <Code2 className="w-5 h-5 text-primary/50" />
+                    <div className="thumb-gradient flex h-12 w-12 flex-none items-center justify-center rounded-xl">
+                      <Code2 className="h-6 w-6 text-[hsl(168,85%,60%)]" />
                     </div>
-
-                    {/* Info */}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-white truncate">{project.name}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <Lock className="w-3 h-3 text-white/25 flex-none" />
-                        <span className="text-xs text-white/35">{timeAgo(project.updatedAt)}</span>
-                        <span className="text-xs text-white/25">Waiting for you</span>
-                      </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="t-body truncate font-medium">{project.name}</p>
+                      <p className="t-caption mt-1 flex items-center gap-1 text-white/45">
+                        <Clock className="h-3 w-3" />
+                        {timeAgo(project.updatedAt)}
+                      </p>
                     </div>
-
-                    {/* Action icons */}
-                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-none">
-                      <span className="p-1.5 rounded-lg text-white/35 hover:text-white hover:bg-white/10">
-                        <Link2 className="w-3.5 h-3.5" />
-                      </span>
-                      <span className="p-1.5 rounded-lg text-white/35 hover:text-white hover:bg-white/10">
-                        <MoreVertical className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
+                    <ChevronRight className="h-5 w-5 flex-none text-white/25" />
                   </button>
                 ))}
               </div>
             )}
           </section>
-        )}
-
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

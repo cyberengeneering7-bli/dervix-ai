@@ -887,7 +887,7 @@ export function AiChatSidebar({
                           <span>Thinking…</span>
                         </div>
                       )}
-                      {msg.text && (
+                      {msg.text && !msg.error && (
                         <>
                           <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-border/30 bg-muted/30">
                             {msg.streaming ? (
