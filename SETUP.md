@@ -33,3 +33,9 @@ APK install karo (Unknown sources allow) → "Continue with Google".
 
 ## Purana backend
 `_old-replit-backend/` mein rakha hai (build mein shamil nahi). Reference ke liye.
+
+## Phase 2 (AI agent)
+- Editor ke **AI tab** mein upar ke chip (ya "Add provider") se provider jodo: endpoint (aakhir mein /v1), API key, model. **Fetch** se model list aati hai, **Save & Test** se check hota hai.
+- Keys is phone par encrypt hokar rehti hain. Preview ab alag sandbox mein chalta hai (AI ka code app ki keys tak nahi pahunch sakta).
+- Agent ek baar mein ek hi step karta hai: plan, phir file likhna/badalna, phir check. Har step par tap karke log dekho.
+- Abhi chat history app band karne par nahi bachti (agla kaam).

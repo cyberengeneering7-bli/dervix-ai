@@ -36,7 +36,7 @@ import { FileSidebar } from "@/components/file-sidebar";
 import { FileTypeIcon } from "@/components/file-type-icon";
 import { DrevixMark } from "@/components/drevix-mark";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { AiChatSidebar } from "@/components/ai-chat-sidebar";
+import { AgentChat } from "@/components/agent-chat";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { LoginScreen, SplashScreen } from "@/components/login-screen";
 import { createProject, getProject, updateProject } from "@/lib/projects";
@@ -397,8 +397,8 @@ function CodeRunApp() {
   const latestCodeRef = useRef(new Map<string, string>());
   const { execute, isRunning, result, error, executionTimeMs, clearResult } = useCodeExecutor();
   const isMobile = useIsMobile();
-  const [mobileTab, setMobileTab] = useState<"code" | "files" | "chat" | "preview" | "console" | "settings">("code");
-  const [chatOpen, setChatOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"code" | "files" | "chat" | "preview" | "console" | "settings">(initialAiPrompt ? "chat" : "code");
+  const [chatOpen, setChatOpen] = useState(!!initialAiPrompt);
   const [rightPanel, setRightPanel] = useState<"preview" | "console">("preview");
   const [previewSrc, setPreviewSrc] = useState<string>("");
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
@@ -1031,25 +1031,22 @@ function CodeRunApp() {
               </div>
             )}
 
-            {/* AI Chat panel */}
-            {mobileTab === "chat" && (
-              <div className="absolute inset-0 z-20">
-                <AiChatSidebar
-                    className="!w-full !flex-1 !border-r-0"
-                  language={activeFile.language}
-                  activeFileCode={latestCodeRef.current.get(activeFile.id) ?? activeFile.code}
-                  activeFileName={activeFile.name}
-                  projectFiles={files.map((file) => ({
-                    name: file.name,
-                    content: latestCodeRef.current.get(file.id) ?? file.code,
-                    language: file.language,
-                  }))}
-                  onCodeGenerated={(code) => { handleCodeGenerated(code); setMobileTab("code"); }}
-                  onFilesGenerated={(generatedFiles) => { handleFilesGenerated(generatedFiles); setMobileTab("code"); }}
-                  initialPrompt={initialAiPrompt}
-                />
-              </div>
-            )}
+            {/* AI agent chat (stays mounted so a running task and the history survive tab switches) */}
+            <div className={cn("absolute inset-0 z-20", mobileTab !== "chat" && "hidden")}>
+              <AgentChat
+                className="!w-full"
+                active={mobileTab === "chat"}
+                projectFiles={files.map((file) => ({
+                  name: file.name,
+                  content: latestCodeRef.current.get(file.id) ?? file.code,
+                  language: file.language,
+                }))}
+                onFilesGenerated={handleFilesGenerated}
+                onViewCode={() => setMobileTab("code")}
+                onViewPreview={() => setMobileTab("preview")}
+                initialPrompt={initialAiPrompt}
+              />
+            </div>
 
             {/* Preview panel */}
             {mobileTab === "preview" && (
@@ -1057,7 +1054,7 @@ function CodeRunApp() {
                 {previewSrc ? (
                   <iframe
                     srcDoc={previewSrc}
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
+                    sandbox="allow-scripts allow-forms allow-modals"
                     className="w-full h-full border-0"
                     title="HTML Preview"
                   />
@@ -1410,16 +1407,12 @@ function CodeRunApp() {
                   chatOpen ? "translate-x-0" : "-translate-x-full"
                 )}
               >
-                <AiChatSidebar
-                  language={activeFile.language}
-                  activeFileCode={activeFile.code}
-                  activeFileName={activeFile.name}
+                <AgentChat
                   projectFiles={files.map((file) => ({
                     name: file.name,
                     content: latestCodeRef.current.get(file.id) ?? file.code,
                     language: file.language,
                   }))}
-                  onCodeGenerated={handleCodeGenerated}
                   onFilesGenerated={handleFilesGenerated}
                   initialPrompt={initialAiPrompt}
                 />
@@ -1561,7 +1554,7 @@ function CodeRunApp() {
                         {previewSrc ? (
                           <iframe
                             srcDoc={previewSrc}
-                            sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
+                            sandbox="allow-scripts allow-forms allow-modals"
                             className="w-full h-full border-0"
                             title="HTML Preview"
                           />
@@ -1591,7 +1584,7 @@ function CodeRunApp() {
         >
           <iframe
             srcDoc={previewSrc}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
+            sandbox="allow-scripts allow-forms allow-modals"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", display: "block" }}
             title="HTML Preview Fullscreen"
           />
